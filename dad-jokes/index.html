@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<!--
+  Dad Joke Drawer
+  Libraries used: none (plain HTML, CSS and vanilla JavaScript only).
+  Data source: https://icanhazdadjoke.com (free joke API, credited on the page).
+
+  VERSION HISTORY
+  v1.0 - initial build: random joke on button press, save/remove favorites
+         in localStorage, copy for sharing.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dad Joke Drawer</title>
+<style>
+  /* ---- Colors and fonts live here as variables so they are easy to change ---- */
+  :root {
+    --bg: #dbe8f1;        /* soft sky-blue page background */
+    --card: #ffffff;      /* joke card and list background */
+    --ink: #17304a;       /* main text: deep navy */
+    --muted: #4a5f73;     /* secondary text */
+    --accent: #f2b632;    /* mustard yellow for the main button */
+    --accent-ink: #17304a;/* text on the mustard button */
+    --line: #b6c9d9;      /* borders */
+    --danger: #a3261b;    /* remove button text */
+    --focus: #0b57d0;     /* keyboard focus ring */
+    --serif: Rockwell, "Roboto Slab", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  /* Dark mode: used automatically when the device is set to dark */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10202f; --card: #1a2f43; --ink: #eef4fa; --muted: #a9bccd;
+      --line: #35506a; --danger: #ff9a8f; --focus: #8ab4ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 1rem; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); line-height: 1.5;
+  }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-family: var(--serif); font-size: clamp(1.8rem, 6vw, 2.6rem); margin: 1rem 0 .25rem; }
+  h2 { font-family: var(--serif); font-size: 1.4rem; margin: 2rem 0 .5rem; }
+  .privacy { color: var(--muted); margin: 0 0 1rem; font-size: .95rem; }
+
+  /* The big joke card */
+  .joke-card {
+    background: var(--card); border: 2px solid var(--ink); border-radius: .75rem;
+    padding: 1.5rem; min-height: 9rem; display: flex; align-items: center;
+  }
+  .joke-text { font-family: var(--serif); font-size: clamp(1.3rem, 4.5vw, 1.8rem); margin: 0; line-height: 1.35; }
+  .joke-text.placeholder { color: var(--muted); font-style: italic; }
+
+  /* Buttons: all share one look, big enough to tap easily */
+  .row { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+  button {
+    font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.1rem;
+    border: 2px solid var(--ink); border-radius: .5rem; background: var(--card);
+    color: var(--ink); cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button.primary:hover:not(:disabled) { background: #e0a51c; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+  button.remove { color: var(--danger); border-color: var(--danger); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* Status line (errors, "copied!" etc.) */
+  .status { min-height: 1.5rem; margin: 0; font-weight: 600; }
+
+  /* Favorites list */
+  .favs { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+  .fav { background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; }
+  .fav p { font-family: var(--serif); margin: 0 0 .6rem; }
+  .fav .row { margin: 0; }
+  .empty { color: var(--muted); }
+  footer { margin: 2.5rem 0 1rem; color: var(--muted); font-size: .9rem; }
+  a { color: inherit; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dad Joke Drawer</h1>
+  <!-- One-line privacy note, as required -->
+  <p class="privacy">When you press "Get a joke", this page asks icanhazdadjoke.com for a random joke. It sends nothing else and nothing personal.</p>
+
+  <!-- The current joke. aria-live makes screen readers read each new joke. -->
+  <section aria-label="Current joke">
+    <div class="joke-card">
+      <p id="jokeText" class="joke-text placeholder" aria-live="polite">Press "Get a joke" to start.</p>
+    </div>
+    <div class="row">
+      <button id="newBtn" class="primary" type="button">Get a joke</button>
+      <button id="saveBtn" type="button" aria-pressed="false" disabled>Save to favorites</button>
+      <button id="copyBtn" type="button" disabled>Copy joke</button>
+    </div>
+    <!-- Friendly messages appear here (errors, copied, saved, removed) -->
+    <p id="status" class="status" role="status"></p>
+  </section>
+
+  <section aria-labelledby="favHeading">
+    <h2 id="favHeading" tabindex="-1">My favorites (<span id="favCount">0</span>)</h2>
+    <ul id="favList" class="favs"></ul>
+    <p id="favEmpty" class="empty">No favorites yet. Save a joke you like and it will show up here.</p>
+  </section>
+
+  <footer>Jokes come from <a href="https://icanhazdadjoke.com" target="_blank" rel="noopener noreferrer">icanhazdadjoke.com</a>. Favorites are stored only in this browser.</footer>
+</main>
+
+<script>
+/* =====================================================================
+   EDITABLE SETTINGS - everything you might want to change is right here.
+   ===================================================================== */
+const CONFIG = {
+  // Every localStorage name starts with this (your folder name plus a dash).
+  // Change "dadjoke" to your folder name if it is different.
+  PREFIX: 'dadjoke-',
+  // The ONLY web address this page ever talks to.
+  API_URL: 'https://icanhazdadjoke.com/',
+  // How long (in milliseconds) to wait before giving up on the service.
+  TIMEOUT_MS: 8000,
+  // Friendly messages shown to the person.
+  MSG: {
+    loading: 'Looking for a joke...',
+    unreachable: 'Could not reach the joke service. Check your internet connection and try again.',
+    nothing: 'The joke service had no joke this time. Please try again.',
+    saved: 'Saved to favorites.',
+    unsaved: 'Removed from favorites.',
+    copied: 'Copied! Paste it anywhere to share.',
+    copyFail: 'Copy did not work. Select the joke text and copy it by hand.',
+    storageFail: 'Your browser would not let this page save favorites.'
+  }
+};
+
+/* =====================================================================
+   v1.0 CODE STARTS HERE
+   ===================================================================== */
+
+// The localStorage key that holds the favorites list.
+const FAV_KEY = CONFIG.PREFIX + 'favorites';
+
+// Grab the page elements we need to update, once, up front.
+const jokeText = document.getElementById('jokeText');
+const newBtn = document.getElementById('newBtn');
+const saveBtn = document.getElementById('saveBtn');
+const copyBtn = document.getElementById('copyBtn');
+const statusEl = document.getElementById('status');
+const favList = document.getElementById('favList');
+const favEmpty = document.getElementById('favEmpty');
+const favCount = document.getElementById('favCount');
+const favHeading = document.getElementById('favHeading');
+
+// The joke currently on screen: { id, joke } or null when none yet.
+let currentJoke = null;
+// The saved favorites: an array of { id, joke }.
+let favorites = loadFavorites();
+
+/* ---------- Status messages ---------- */
+
+// Show a short message under the buttons (screen readers announce it).
+function say(message) {
+  statusEl.textContent = message;
+}
+
+/* ---------- Saving and loading favorites (localStorage) ---------- */
+
+// Read favorites from localStorage. If anything is missing or damaged,
+// quietly start with an empty list instead of breaking the page.
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(FAV_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    // Keep only entries that look right: text id and text joke.
+    return list.filter(f => f && typeof f.id === 'string' && typeof f.joke === 'string');
+  } catch (e) {
+    return [];
+  }
+}
+
+// Write the favorites list to localStorage. Returns true if it worked.
+function saveFavorites() {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(favorites));
+    return true;
+  } catch (e) {
+    say(CONFIG.MSG.storageFail);
+    return false;
+  }
+}
+
+// Is the joke with this id already a favorite?
+function isSaved(id) {
+  return favorites.some(f => f.id === id);
+}
+
+/* ---------- Getting a joke from the API ---------- */
+
+// Ask icanhazdadjoke.com for one random joke. This only runs when a
+// button is pressed - never on a timer. Nothing is sent except the
+// request itself (and a header saying we want JSON back).
+async function getJoke() {
+  newBtn.disabled = true;
+  say(CONFIG.MSG.loading);
+
+  // Stop waiting if the service takes too long.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CONFIG.TIMEOUT_MS);
+
+  try {
+    const response = await fetch(CONFIG.API_URL, {
+      headers: { 'Accept': 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Bad response');
+    const data = await response.json();
+
+    // Make sure we really got a joke before showing it.
+    if (!data || typeof data.joke !== 'string' || !data.joke.trim()) {
+      say(CONFIG.MSG.nothing);
+      return;
+    }
+    // Remember it. The id falls back to the text if the service gave none.
+    currentJoke = { id: String(data.id || data.joke), joke: data.joke.trim() };
+    showJoke();
+    say('');
+  } catch (e) {
+    say(CONFIG.MSG.unreachable);
+  } finally {
+    clearTimeout(timer);
+    newBtn.disabled = false;
+    newBtn.textContent = 'New joke';
+  }
+}
+
+// Put the current joke on screen. textContent treats the joke as plain
+// text, so any HTML inside it can never run.
+function showJoke() {
+  jokeText.textContent = currentJoke.joke;
+  jokeText.classList.remove('placeholder');
+  copyBtn.disabled = false;
+  saveBtn.disabled = false;
+  updateSaveButton();
+}
+
+// Make the Save button show whether the current joke is a favorite.
+function updateSaveButton() {
+  const saved = currentJoke && isSaved(currentJoke.id);
+  saveBtn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+  saveBtn.textContent = saved ? 'Saved' : 'Save to favorites';
+}
+
+/* ---------- Save, remove and copy ---------- */
+
+// Save or un-save the joke that is on screen.
+function toggleSave() {
+  if (!currentJoke) return;
+  if (isSaved(currentJoke.id)) {
+    favorites = favorites.filter(f => f.id !== currentJoke.id);
+    say(CONFIG.MSG.unsaved);
+  } else {
+    favorites.unshift({ id: currentJoke.id, joke: currentJoke.joke }); // newest first
+    say(CONFIG.MSG.saved);
+  }
+  saveFavorites();
+  updateSaveButton();
+  renderFavorites();
+}
+
+// Remove one joke from the favorites list by its id.
+function removeFavorite(id) {
+  favorites = favorites.filter(f => f.id !== id);
+  saveFavorites();
+  renderFavorites();
+  updateSaveButton();
+  say(CONFIG.MSG.unsaved);
+  // The removed button is gone, so move keyboard focus somewhere sensible.
+  favHeading.focus();
+}
+
+// Copy text to the clipboard, with a fallback for older browsers.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    say(CONFIG.MSG.copied);
+  } catch (e) {
+    // Fallback: put the text in a hidden box, select it and copy.
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    box.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    document.body.removeChild(box);
+    say(ok ? CONFIG.MSG.copied : CONFIG.MSG.copyFail);
+  }
+}
+
+/* ---------- Drawing the favorites list ---------- */
+
+// Rebuild the whole favorites list from the saved array.
+// Elements are built with createElement/textContent, never innerHTML.
+function renderFavorites() {
+  favList.textContent = '';
+  favCount.textContent = favorites.length;
+  favEmpty.hidden = favorites.length > 0;
+
+  favorites.forEach(fav => {
+    const li = document.createElement('li');
+    li.className = 'fav';
+
+    const p = document.createElement('p');
+    p.textContent = fav.joke;
+
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    // Short piece of the joke so screen readers know which button is which.
+    const short = fav.joke.length > 40 ? fav.joke.slice(0, 40) + '...' : fav.joke;
+
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = 'Copy';
+    copy.setAttribute('aria-label', 'Copy joke: ' + short);
+    copy.addEventListener('click', () => copyText(fav.joke));
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove joke: ' + short);
+    remove.addEventListener('click', () => removeFavorite(fav.id));
+
+    row.append(copy, remove);
+    li.append(p, row);
+    favList.appendChild(li);
+  });
+}
+
+/* ---------- Wire up the buttons and draw the saved list ---------- */
+newBtn.addEventListener('click', getJoke);
+saveBtn.addEventListener('click', toggleSave);
+copyBtn.addEventListener('click', () => currentJoke && copyText(currentJoke.joke));
+renderFavorites();
+</script>
+</body>
+</html>
