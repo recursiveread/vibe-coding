@@ -3,14 +3,23 @@
   Weather Now
   Libraries used: none (vanilla JavaScript only).
   Data: Open-Meteo (free, no key) - https://open-meteo.com
+    Services used: geocoding-api.open-meteo.com, api.open-meteo.com, air-quality-api.open-meteo.com (nothing else)
   Version history:
     v1.0 - initial build
+    v1.1 - added "What to wear" line with a weather icon
+    v1.3 - added today's air quality (Open-Meteo air quality service) in plain words
+    v1.2 - installable app: manifest.json link, icons, theme color, home screen help, storage prefix setting
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weather Now</title>
+<!-- Installable app files: manifest.json, weather192.png and weather512.png must sit in the same folder as this file. -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="weather192.png">
+<meta name="theme-color" content="#0b5fa5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1b26" media="(prefers-color-scheme: dark)">
 <style>
   /* Colors live in variables so light and dark modes are easy to adjust. */
   :root {
@@ -46,6 +55,10 @@
   .choices { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
   .choices button { width: 100%; text-align: left; }
   .big { font-size: 2.6rem; font-weight: 700; margin: .25rem 0; }
+  .wear { display: flex; align-items: center; gap: .75rem; background: var(--bg);
+          border-radius: .5rem; padding: .6rem .75rem; margin: .5rem 0 .75rem; }
+  .wear .icon { font-size: 2.4rem; line-height: 1; }
+  .wear p { margin: 0; }
   .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
   .facts div { background: var(--bg); padding: .5rem; border-radius: .5rem; }
   .facts dt { color: var(--muted); font-size: .85rem; }
@@ -57,6 +70,9 @@
   .favs { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
   .favs li { display: flex; gap: .5rem; }
   .favs li button:first-child { flex: 1; text-align: left; }
+  details summary { cursor: pointer; font-weight: 700; min-height: 2.75rem; display: flex; align-items: center; }
+  details ul { margin: .25rem 0 0; padding-left: 1.25rem; }
+  .air { margin: .75rem 0 0; }
   .note, footer { color: var(--muted); font-size: .9rem; }
   footer a { color: var(--accent); }
   [hidden] { display: none !important; }
@@ -96,10 +112,17 @@
     <h2 id="placeName"></h2>
     <p class="big" id="temp"></p>
     <p id="desc"></p>
+    <!-- What to wear: a big weather icon (hidden from screen readers) plus advice in words. -->
+    <div class="wear">
+      <span id="wearIcon" class="icon" aria-hidden="true"></span>
+      <p><strong>What to wear:</strong> <span id="wearText"></span></p>
+    </div>
     <dl class="facts">
       <div><dt>Feels like</dt><dd id="feels"></dd></div>
       <div><dt>Wind</dt><dd id="wind"></dd></div>
     </dl>
+    <!-- Air quality today, in plain words (filled in by the script; its own request runs after the weather loads). -->
+    <p class="air"><span id="airIcon" aria-hidden="true"></span><strong>Air quality today:</strong> <span id="airText"></span></p>
     <h2 style="margin-top:1rem">Next five days</h2>
     <ul id="days" class="days"></ul>
     <p style="margin-bottom:0"><button type="button" id="favBtn" class="plain"></button></p>
@@ -112,7 +135,19 @@
     <ul id="favs" class="favs"></ul>
   </section>
 
-  <p class="note">Privacy: only the place name you type and the latitude and longitude of the place you pick are sent to Open-Meteo.</p>
+  <!-- Home screen help: hidden by the script when the app is already installed. -->
+  <section id="installBox" aria-labelledby="installTitle">
+    <details>
+      <summary id="installTitle">Put it on your home screen</summary>
+      <ul>
+        <li><strong>iPhone (Safari):</strong> tap the Share button, then "Add to Home Screen", then "Add".</li>
+        <li><strong>Android (Chrome):</strong> tap the three-dot menu, then "Install app" or "Add to Home screen".</li>
+        <li><strong>Laptop (Chrome or Edge):</strong> click the install icon at the right end of the address bar, or open the browser menu and choose "Install Weather Now".</li>
+      </ul>
+    </details>
+  </section>
+
+  <p class="note">Privacy: only the place name you type and the latitude and longitude of the place you pick are sent to Open-Meteo (its place search, weather and air quality services).</p>
   <footer><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></footer>
 </main>
 
@@ -122,11 +157,38 @@
 // ============================================================
 var SETTINGS = {
   forecastDays: 5,            // how many upcoming days to show
+  windyMph: 20,               // wind at or above this (mph) adds a "windproof" tip
+  rainChancePercent: 40,      // rain/snow chance at or above this (%) adds a "stay dry" tip
   maxSearchResults: 8,        // how many matching places to offer
   startUnit: "fahrenheit",    // "fahrenheit" or "celsius" on first visit
-  storageFavorites: "weather-favorites",  // localStorage name for favorites
-  storageUnit: "weather-unit"             // localStorage name for the unit
+  storagePrefix: "weather-"   // start of every localStorage name: use your folder name and a dash, e.g. "my-folder-"
 };
+
+// What to wear by "feels like" temperature in Fahrenheit.
+// Each row: [warmer than this many °F, advice]. Checked from the top down;
+// the first row whose number the temperature is above wins.
+var WEAR_BY_FEELS_LIKE_F = [
+  [85, "Light, airy clothes and a sun hat"],
+  [75, "T-shirt weather"],
+  [65, "Short sleeves, maybe a light layer"],
+  [55, "Long sleeves or a light jacket"],
+  [45, "Jacket or warm sweater"],
+  [32, "Coat and gloves"],
+  [15, "Winter coat, hat, scarf and gloves"],
+  [-999, "Heaviest winter gear: insulated coat, hat, scarf, gloves and boots"]
+];
+
+// Air quality in plain words, from the US Air Quality Index (AQI) number.
+// Each row: [highest AQI for this level, emoji, level in words, what it means].
+// Checked from the top down; the first row the number fits wins.
+var AIR_QUALITY_LEVELS = [
+  [50,  "🟢", "Good",                           "The air is clean. Fine for any outdoor activity."],
+  [100, "🟡", "Moderate",                       "Acceptable. Unusually sensitive people may want to take it easy outdoors."],
+  [150, "🟠", "Unhealthy for sensitive groups", "People with asthma, heart or lung conditions, children and older adults should cut back on hard outdoor activity."],
+  [200, "🔴", "Unhealthy",                      "Everyone should cut back on hard outdoor activity."],
+  [300, "🟣", "Very unhealthy",                 "Avoid hard outdoor activity. Sensitive groups should stay indoors."],
+  [9999,"🟤", "Hazardous",                      "Stay indoors if you can and keep windows closed."]
+];
 
 // Open-Meteo weather codes turned into plain words plus an emoji.
 var WEATHER_CODES = {
@@ -160,21 +222,21 @@ var lastForecast = null;   // raw data from Open-Meteo, kept so unit switching c
 // ---- Safe localStorage helpers (storage can be blocked, so never crash) ----
 function loadFavorites() {
   try {
-    var list = JSON.parse(localStorage.getItem(SETTINGS.storageFavorites) || "[]");
+    var list = JSON.parse(localStorage.getItem(SETTINGS.storagePrefix + "favorites") || "[]");
     return Array.isArray(list) ? list : [];
   } catch (e) { return []; }
 }
 function saveFavorites(list) {
-  try { localStorage.setItem(SETTINGS.storageFavorites, JSON.stringify(list)); } catch (e) {}
+  try { localStorage.setItem(SETTINGS.storagePrefix + "favorites", JSON.stringify(list)); } catch (e) {}
 }
 function loadUnit() {
   try {
-    var u = localStorage.getItem(SETTINGS.storageUnit);
+    var u = localStorage.getItem(SETTINGS.storagePrefix + "unit");
     if (u === "fahrenheit" || u === "celsius") unit = u;
   } catch (e) {}
 }
 function saveUnit() {
-  try { localStorage.setItem(SETTINGS.storageUnit, unit); } catch (e) {}
+  try { localStorage.setItem(SETTINGS.storagePrefix + "unit", unit); } catch (e) {}
 }
 
 // ---- Show a message in the status line (isError makes it red) ----
@@ -273,9 +335,71 @@ async function showPlace(place) {
     if (!lastForecast.current || !lastForecast.daily) throw new Error("unexpected data");
     drawWeather();
     setStatus("");
+    loadAirQuality(place);   // separate request: if it fails, the weather still shows
   } catch (e) {
     weatherBox.hidden = true;
     setStatus("Sorry, I couldn't get the weather for that place just now. Please try again in a moment.", true);
+  }
+}
+
+// ---- Work out a short "what to wear" sentence from temperature, wind and rain/snow chance ----
+function wearAdvice() {
+  var c = lastForecast.current, d = lastForecast.daily;
+
+  // Convert to Fahrenheit and mph so one set of rules works for either unit.
+  var feelsF = unit === "celsius" ? c.apparent_temperature * 9 / 5 + 32 : c.apparent_temperature;
+  var windMph = unit === "celsius" ? c.wind_speed_10m / 1.609 : c.wind_speed_10m;
+
+  // Today's chance of rain or snow, and whether any snow is expected today.
+  var chance = d.precipitation_probability_max[0];
+  var snowy = (d.snowfall_sum[0] || 0) > 0;
+
+  // Pick the main clothing advice: first row the temperature is warmer than.
+  var advice = WEAR_BY_FEELS_LIKE_F[WEAR_BY_FEELS_LIKE_F.length - 1][1];
+  for (var i = 0; i < WEAR_BY_FEELS_LIKE_F.length; i++) {
+    if (feelsF > WEAR_BY_FEELS_LIKE_F[i][0]) { advice = WEAR_BY_FEELS_LIKE_F[i][1]; break; }
+  }
+  var text = advice + ".";
+
+  // Wind tip, only when it is cool enough for wind to matter.
+  if (windMph >= SETTINGS.windyMph && feelsF <= 65) text += " Add a windproof layer.";
+
+  // Wet-weather tip.
+  if (typeof chance === "number" && chance >= SETTINGS.rainChancePercent) {
+    text += snowy ? " Wear waterproof boots for snow." : " Bring an umbrella or rain jacket.";
+  }
+  return text;
+}
+
+// ---- Air quality: counts requests so an old answer never overwrites a newer place ----
+var airRequestId = 0;
+
+// ---- Ask the air quality service for today's US AQI and show it in plain words ----
+async function loadAirQuality(place) {
+  var myId = ++airRequestId;
+  $("airIcon").textContent = "";
+  $("airText").textContent = "Checking...";
+  try {
+    var url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + place.lat +
+      "&longitude=" + place.lon + "&current=us_aqi&timezone=auto";
+    var res = await fetch(url);
+    if (!res.ok) throw new Error("bad response");
+    var data = await res.json();
+    var aqi = data.current ? data.current.us_aqi : null;
+    if (typeof aqi !== "number") throw new Error("no air quality number");
+    if (myId !== airRequestId) return;   // a newer place was chosen meanwhile
+
+    // Find the first level the number fits in.
+    var level = AIR_QUALITY_LEVELS[AIR_QUALITY_LEVELS.length - 1];
+    for (var i = 0; i < AIR_QUALITY_LEVELS.length; i++) {
+      if (aqi <= AIR_QUALITY_LEVELS[i][0]) { level = AIR_QUALITY_LEVELS[i]; break; }
+    }
+    $("airIcon").textContent = level[1] + " ";
+    $("airText").textContent = level[2] + " (US AQI " + Math.round(aqi) + "). " + level[3];
+  } catch (e) {
+    if (myId !== airRequestId) return;
+    $("airIcon").textContent = "";
+    $("airText").textContent = "Air quality isn't available for this place right now.";
   }
 }
 
@@ -290,6 +414,9 @@ function drawWeather() {
   desc.textContent = "";
   desc.appendChild(emojiSpan(info[1]));
   desc.appendChild(document.createTextNode(info[0]));
+  // What to wear: icon matches the current weather; advice is plain text.
+  $("wearIcon").textContent = info[1];
+  $("wearText").textContent = wearAdvice();
   $("feels").textContent = num(c.apparent_temperature) + tempUnit();
   $("wind").textContent = num(c.wind_speed_10m) + " " + windUnit();
 
@@ -389,6 +516,15 @@ $("searchForm").addEventListener("submit", function (e) {
   var q = $("place").value.trim();
   if (q) searchPlaces(q);
 });
+
+// ---- Home screen help: hide it when the app is already running as an installed app ----
+function isInstalled() {
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+         window.navigator.standalone === true;   // older iPhone Safari
+}
+function hideInstallHelpIfInstalled() { $("installBox").hidden = isInstalled(); }
+window.addEventListener("appinstalled", function () { $("installBox").hidden = true; });
+hideInstallHelpIfInstalled();
 
 // ---- Start-up: restore unit, draw favorites, open the first favorite ----
 loadUnit();

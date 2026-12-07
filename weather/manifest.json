@@ -1,0 +1,15 @@
+{
+  "name": "Weather Now",
+  "short_name": "Weather Now",
+  "description": "Current weather and a five-day forecast for any town or city.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef5fb",
+  "theme_color": "#0b5fa5",
+  "icons": [
+    { "src": "weather192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "weather512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
