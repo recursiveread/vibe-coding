@@ -3,6 +3,8 @@
   Shopping List Tracker
   v1.0 - initial build: categories, items with link + details, check-off,
          copy/share/import, installable (manifest.json), install help.
+  v1.1 - share one category (Share button on each category, or the
+         "What to share" menu) instead of always the whole list.
 
   Libraries: none. Plain HTML, CSS and vanilla JavaScript only.
   Nothing is sent to any server; all data stays in this browser (localStorage).
@@ -29,6 +31,7 @@
     /* ---- Form controls: big enough to tap ---- */
     label { display:block; font-size:.9rem; font-weight:600; margin:.5rem 0 .2rem; }
     input[type=text], textarea { width:100%; padding:.6rem; font:inherit; border:1px solid var(--line); border-radius:.5rem; background:#fff; color:var(--ink); }
+    select { width:100%; padding:.6rem; font:inherit; border:1px solid var(--line); border-radius:.5rem; background:#fff; color:var(--ink); }
     textarea { min-height:6rem; resize:vertical; }
     button { min-height:2.75rem; padding:.45rem .9rem; font:inherit; font-weight:600; border-radius:.5rem; border:1px solid var(--green); background:var(--green); color:#fff; cursor:pointer; }
     button.plain { background:#fff; color:var(--green); }
@@ -87,10 +90,12 @@
   <section aria-labelledby="share-h">
     <h2 id="share-h">Share or import a list</h2>
     <p class="hint">Copy this text and send it to someone. They paste it into the box below in their own copy of this app.</p>
-    <label for="share-text">Your lists as shareable text</label>
+    <label for="share-scope">What to share</label>
+    <select id="share-scope"></select>
+    <label for="share-text">Shareable text</label>
     <textarea id="share-text" readonly></textarea>
     <div class="actions" style="margin-top:.5rem">
-      <button type="button" id="copy-btn">Copy my lists</button>
+      <button type="button" id="copy-btn">Copy</button>
       <button type="button" id="share-btn" class="plain" hidden>Share…</button>
     </div>
     <label for="import-text">Paste a list someone shared with you</label>
@@ -123,6 +128,9 @@ let data = { categories: [] };
 /* Which item is being edited right now (null = none), and where to put keyboard focus after a redraw. */
 let editing = null;      // { catId, itemId }
 let focusSelector = null;
+
+/* What the share box shows: "all" or the id of one category. */
+let shareScope = "all";
 
 /* Make a short unique id. */
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -205,6 +213,7 @@ function render() {
     const head = h("div", { class: "head" },
       h("h2", { id: "h-" + cat.id }, cat.name),
       h("div", { class: "actions" },
+        h("button", { type: "button", class: "plain", "aria-label": "Share " + cat.name, onclick: () => shareCat(cat) }, "Share"),
         h("button", { type: "button", class: "plain", "aria-label": "Rename " + cat.name, onclick: () => renameCat(cat) }, "Rename"),
         h("button", { type: "button", class: "plain", "aria-label": "Remove checked items from " + cat.name, onclick: () => clearDone(cat) }, "Clear checked"),
         h("button", { type: "button", class: "danger", "aria-label": "Delete category " + cat.name, onclick: () => deleteCat(cat) }, "Delete")));
@@ -243,8 +252,8 @@ function render() {
       form));
   }
 
-  /* Keep the shareable text up to date */
-  document.getElementById("share-text").value = makeShareText();
+  /* Keep the share menu and shareable text up to date */
+  refreshShare();
 
   /* Put keyboard focus back where the person was working */
   if (focusSelector) {
@@ -312,13 +321,37 @@ document.getElementById("cat-form").addEventListener("submit", e => {
 /* ---------- Share and import ---------- */
 /* The shareable text is plain JSON with a label so the importer can recognize it. */
 function makeShareText() {
+  const chosen = shareScope === "all" ? data.categories : data.categories.filter(c => c.id === shareScope);
   return JSON.stringify({
     app: "shopping-list-share", version: 1,
-    categories: data.categories.map(c => ({
+    categories: chosen.map(c => ({
       name: c.name,
       items: c.items.map(i => ({ name: i.name, url: i.url, details: i.details, done: i.done }))
     }))
   }, null, 1);
+}
+
+/* Rebuild the "What to share" menu and the text box to match the current choice. */
+function refreshShare() {
+  const sel = document.getElementById("share-scope");
+  if (shareScope !== "all" && !data.categories.some(c => c.id === shareScope)) shareScope = "all";
+  sel.replaceChildren(h("option", { value: "all" }, "All categories"),
+    ...data.categories.map(c => h("option", { value: c.id }, c.name)));
+  sel.value = shareScope;
+  document.getElementById("share-text").value = makeShareText();
+}
+
+/* Changing the menu changes what the text box holds. */
+document.getElementById("share-scope").addEventListener("change", e => { shareScope = e.target.value; refreshShare(); });
+
+/* A category's Share button: pick that category, then jump to the text box ready to copy. */
+function shareCat(cat) {
+  shareScope = cat.id;
+  refreshShare();
+  const box = document.getElementById("share-text");
+  box.scrollIntoView({ block: "center" });
+  box.focus();
+  say('Ready to copy: "' + cat.name + '". Use "Copy" below.');
 }
 
 /* Copy to the clipboard (with a fallback for older browsers). */
