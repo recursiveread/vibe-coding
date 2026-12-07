@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<!--
+  Weather Now
+  Libraries used: none (vanilla JavaScript only).
+  Data: Open-Meteo (free, no key) - https://open-meteo.com
+  Version history:
+    v1.0 - initial build
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Now</title>
+<style>
+  /* Colors live in variables so light and dark modes are easy to adjust. */
+  :root {
+    --bg: #eef5fb; --card: #ffffff; --text: #14212e; --muted: #4b5d6e;
+    --accent: #0b5fa5; --accent-text: #ffffff; --border: #b9c9d8; --danger: #a12626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1b26; --card: #172736; --text: #eaf2f9; --muted: #a9bccd;
+      --accent: #7cc0f5; --accent-text: #0a1722; --border: #34506a; --danger: #ff9b9b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.4; }
+  main { max-width: 42rem; margin: 0 auto; padding: 1rem; }
+  h1 { margin: 0 0 .75rem; font-size: 1.6rem; }
+  h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+  section { background: var(--card); border: 1px solid var(--border);
+            border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  input[type="search"] { flex: 1 1 12rem; min-width: 0; font-size: 1rem; padding: .7rem;
+            border: 2px solid var(--border); border-radius: .5rem;
+            background: var(--bg); color: var(--text); }
+  button { font: inherit; min-height: 2.75rem; padding: .5rem 1rem; cursor: pointer;
+           border-radius: .5rem; border: 2px solid var(--accent);
+           background: var(--accent); color: var(--accent-text); }
+  button.plain { background: transparent; color: var(--text); border-color: var(--border); }
+  button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  #status { min-height: 1.5rem; margin: 0 0 1rem; font-weight: 600; }
+  #status.error { color: var(--danger); }
+  .choices { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+  .choices button { width: 100%; text-align: left; }
+  .big { font-size: 2.6rem; font-weight: 700; margin: .25rem 0; }
+  .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
+  .facts div { background: var(--bg); padding: .5rem; border-radius: .5rem; }
+  .facts dt { color: var(--muted); font-size: .85rem; }
+  .facts dd { margin: 0; font-weight: 600; }
+  .days { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+  .days li { background: var(--bg); border-radius: .5rem; padding: .6rem .75rem;
+             display: grid; grid-template-columns: 1fr; gap: .15rem; }
+  .days .d { font-weight: 700; }
+  .favs { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+  .favs li { display: flex; gap: .5rem; }
+  .favs li button:first-child { flex: 1; text-align: left; }
+  .note, footer { color: var(--muted); font-size: .9rem; }
+  footer a { color: var(--accent); }
+  [hidden] { display: none !important; }
+  @media (min-width: 36rem) { .days li { grid-template-columns: 9rem 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Weather Now</h1>
+
+  <!-- Search form: the request only goes out when the button is pressed. -->
+  <form id="searchForm" role="search" aria-label="Search for a place">
+    <label for="place" class="note">Town or city</label>
+    <div class="row">
+      <input id="place" type="search" autocomplete="off" placeholder="e.g. Rochester" required>
+      <button type="submit">Search</button>
+    </div>
+  </form>
+
+  <!-- Status line: announced politely to screen readers. -->
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <!-- Matching places appear here as buttons when more than one is found. -->
+  <section id="choicesBox" aria-labelledby="choicesTitle" hidden>
+    <h2 id="choicesTitle">Which place do you mean?</h2>
+    <ul id="choices" class="choices"></ul>
+  </section>
+
+  <!-- Unit switch -->
+  <div class="row" role="group" aria-label="Temperature units" style="margin-bottom:1rem">
+    <button type="button" id="unitF" class="plain" aria-pressed="true">Fahrenheit</button>
+    <button type="button" id="unitC" class="plain" aria-pressed="false">Celsius</button>
+  </div>
+
+  <!-- Weather for the selected place -->
+  <section id="weatherBox" aria-labelledby="placeName" hidden>
+    <h2 id="placeName"></h2>
+    <p class="big" id="temp"></p>
+    <p id="desc"></p>
+    <dl class="facts">
+      <div><dt>Feels like</dt><dd id="feels"></dd></div>
+      <div><dt>Wind</dt><dd id="wind"></dd></div>
+    </dl>
+    <h2 style="margin-top:1rem">Next five days</h2>
+    <ul id="days" class="days"></ul>
+    <p style="margin-bottom:0"><button type="button" id="favBtn" class="plain"></button></p>
+  </section>
+
+  <!-- Favorites -->
+  <section aria-labelledby="favTitle">
+    <h2 id="favTitle">Favorite places</h2>
+    <p id="noFavs" class="note">No favorites yet. Search for a place and press "Add to favorites".</p>
+    <ul id="favs" class="favs"></ul>
+  </section>
+
+  <p class="note">Privacy: only the place name you type and the latitude and longitude of the place you pick are sent to Open-Meteo.</p>
+  <footer><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></footer>
+</main>
+
+<script>
+// ============================================================
+// EDITABLE CONTENT (everything you might want to change is here)
+// ============================================================
+var SETTINGS = {
+  forecastDays: 5,            // how many upcoming days to show
+  maxSearchResults: 8,        // how many matching places to offer
+  startUnit: "fahrenheit",    // "fahrenheit" or "celsius" on first visit
+  storageFavorites: "weather-favorites",  // localStorage name for favorites
+  storageUnit: "weather-unit"             // localStorage name for the unit
+};
+
+// Open-Meteo weather codes turned into plain words plus an emoji.
+var WEATHER_CODES = {
+  0:  ["Clear sky", "☀️"],           1:  ["Mostly clear", "🌤️"],
+  2:  ["Partly cloudy", "⛅"],        3:  ["Overcast", "☁️"],
+  45: ["Fog", "🌫️"],                 48: ["Freezing fog", "🌫️"],
+  51: ["Light drizzle", "🌦️"],       53: ["Drizzle", "🌦️"],        55: ["Heavy drizzle", "🌦️"],
+  56: ["Light freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"],
+  61: ["Light rain", "🌧️"],          63: ["Rain", "🌧️"],           65: ["Heavy rain", "🌧️"],
+  66: ["Light freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"],
+  71: ["Light snow", "🌨️"],          73: ["Snow", "🌨️"],          75: ["Heavy snow", "❄️"],
+  77: ["Snow grains", "🌨️"],
+  80: ["Light rain showers", "🌦️"],  81: ["Rain showers", "🌧️"],   82: ["Heavy rain showers", "⛈️"],
+  85: ["Light snow showers", "🌨️"],  86: ["Heavy snow showers", "❄️"],
+  95: ["Thunderstorm", "⛈️"],        96: ["Thunderstorm with hail", "⛈️"], 99: ["Severe thunderstorm with hail", "⛈️"]
+};
+// ============================================================
+// END OF EDITABLE CONTENT
+// ============================================================
+
+// ---- Page elements we use throughout ----
+var $ = function (id) { return document.getElementById(id); };
+var statusEl = $("status"), choicesBox = $("choicesBox"), choicesEl = $("choices"),
+    weatherBox = $("weatherBox"), favBtn = $("favBtn");
+
+// ---- App state: the unit, the place on screen, and the last forecast fetched ----
+var unit = SETTINGS.startUnit;
+var currentPlace = null;   // {name, region, country, lat, lon}
+var lastForecast = null;   // raw data from Open-Meteo, kept so unit switching can re-ask
+
+// ---- Safe localStorage helpers (storage can be blocked, so never crash) ----
+function loadFavorites() {
+  try {
+    var list = JSON.parse(localStorage.getItem(SETTINGS.storageFavorites) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch (e) { return []; }
+}
+function saveFavorites(list) {
+  try { localStorage.setItem(SETTINGS.storageFavorites, JSON.stringify(list)); } catch (e) {}
+}
+function loadUnit() {
+  try {
+    var u = localStorage.getItem(SETTINGS.storageUnit);
+    if (u === "fahrenheit" || u === "celsius") unit = u;
+  } catch (e) {}
+}
+function saveUnit() {
+  try { localStorage.setItem(SETTINGS.storageUnit, unit); } catch (e) {}
+}
+
+// ---- Show a message in the status line (isError makes it red) ----
+function setStatus(text, isError) {
+  statusEl.textContent = text;
+  statusEl.className = isError ? "error" : "";
+}
+
+// ---- Build a readable label like "Rochester, New York, United States" ----
+// textContent is used everywhere, so anything from the service is plain text.
+function placeLabel(p) {
+  return [p.name, p.region, p.country].filter(Boolean).join(", ");
+}
+
+// ---- Turn a weather code into [words, emoji] ----
+function describe(code) {
+  return WEATHER_CODES[code] || ["Unknown conditions", "❔"];
+}
+
+// ---- Make an element holding a decorative emoji that screen readers skip ----
+function emojiSpan(emoji) {
+  var s = document.createElement("span");
+  s.setAttribute("aria-hidden", "true");
+  s.textContent = emoji + " ";
+  return s;
+}
+
+// ---- Round a number for display, with a dash if it is missing ----
+function num(n) { return typeof n === "number" ? Math.round(n) : "–"; }
+
+// ---- Unit labels ----
+function tempUnit() { return unit === "fahrenheit" ? "°F" : "°C"; }
+function windUnit() { return unit === "fahrenheit" ? "mph" : "km/h"; }
+
+// ---- Search: ask the geocoding service for matching places ----
+async function searchPlaces(query) {
+  weatherBox.hidden = true;
+  choicesBox.hidden = true;
+  setStatus("Searching...");
+  try {
+    var url = "https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(query) + "&count=" + SETTINGS.maxSearchResults + "&language=en&format=json";
+    var res = await fetch(url);
+    if (!res.ok) throw new Error("bad response");
+    var data = await res.json();
+    var results = Array.isArray(data.results) ? data.results : [];
+    if (results.length === 0) {
+      setStatus("Sorry, I couldn't find a place called \"" + query + "\". Check the spelling or try a nearby town.", true);
+      return;
+    }
+    var places = results.map(function (r) {
+      return { name: String(r.name), region: r.admin1 ? String(r.admin1) : "",
+               country: r.country ? String(r.country) : "", lat: Number(r.latitude), lon: Number(r.longitude) };
+    });
+    if (places.length === 1) { setStatus(""); showPlace(places[0]); return; }
+    showChoices(places);
+  } catch (e) {
+    setStatus("Sorry, I couldn't reach the weather service. Please check your connection and try again.", true);
+  }
+}
+
+// ---- Show several matching places as buttons ----
+function showChoices(places) {
+  choicesEl.textContent = "";
+  places.forEach(function (p) {
+    var li = document.createElement("li");
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "plain";
+    b.textContent = placeLabel(p);
+    b.addEventListener("click", function () { choicesBox.hidden = true; showPlace(p); });
+    li.appendChild(b);
+    choicesEl.appendChild(li);
+  });
+  setStatus(places.length + " places found. Pick one.");
+  choicesBox.hidden = false;
+  choicesEl.querySelector("button").focus();
+}
+
+// ---- Get the forecast for a chosen place and draw it ----
+async function showPlace(place) {
+  currentPlace = place;
+  setStatus("Searching...");
+  try {
+    var temp = unit === "fahrenheit" ? "fahrenheit" : "celsius";
+    var wind = unit === "fahrenheit" ? "mph" : "kmh";
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.lat +
+      "&longitude=" + place.lon +
+      "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum" +
+      "&temperature_unit=" + temp + "&wind_speed_unit=" + wind +
+      "&timezone=auto&forecast_days=" + (SETTINGS.forecastDays + 1);
+    var res = await fetch(url);
+    if (!res.ok) throw new Error("bad response");
+    lastForecast = await res.json();
+    if (!lastForecast.current || !lastForecast.daily) throw new Error("unexpected data");
+    drawWeather();
+    setStatus("");
+  } catch (e) {
+    weatherBox.hidden = true;
+    setStatus("Sorry, I couldn't get the weather for that place just now. Please try again in a moment.", true);
+  }
+}
+
+// ---- Draw the current weather and the five-day list from lastForecast ----
+function drawWeather() {
+  var c = lastForecast.current, d = lastForecast.daily;
+  var info = describe(c.weather_code);
+
+  $("placeName").textContent = placeLabel(currentPlace);
+  $("temp").textContent = num(c.temperature_2m) + tempUnit();
+  var desc = $("desc");
+  desc.textContent = "";
+  desc.appendChild(emojiSpan(info[1]));
+  desc.appendChild(document.createTextNode(info[0]));
+  $("feels").textContent = num(c.apparent_temperature) + tempUnit();
+  $("wind").textContent = num(c.wind_speed_10m) + " " + windUnit();
+
+  // Days: index 0 is today, so show indexes 1 to forecastDays.
+  var list = $("days");
+  list.textContent = "";
+  for (var i = 1; i <= SETTINGS.forecastDays && i < d.time.length; i++) {
+    var di = describe(d.weather_code[i]);
+    var li = document.createElement("li");
+
+    var name = document.createElement("span");
+    name.className = "d";
+    // Dates come as YYYY-MM-DD; noon avoids time zone day-shifts.
+    name.textContent = new Date(d.time[i] + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+
+    var detail = document.createElement("span");
+    detail.appendChild(emojiSpan(di[1]));
+    var snowy = (d.snowfall_sum[i] || 0) > 0;
+    var chance = d.precipitation_probability_max[i];
+    detail.appendChild(document.createTextNode(
+      di[0] + ". High " + num(d.temperature_2m_max[i]) + tempUnit() +
+      ", low " + num(d.temperature_2m_min[i]) + tempUnit() +
+      ". " + (typeof chance === "number" ? chance + "% chance of " + (snowy ? "snow" : "rain or snow") : "Precipitation chance unavailable") + "."));
+    li.appendChild(name);
+    li.appendChild(detail);
+    list.appendChild(li);
+  }
+  updateFavButton();
+  weatherBox.hidden = false;
+}
+
+// ---- Favorites: identify a place by its rounded coordinates ----
+function sameFav(a, b) {
+  return Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001;
+}
+function isFavorite(p) { return loadFavorites().some(function (f) { return sameFav(f, p); }); }
+
+// ---- Update the add/remove button for the place on screen ----
+function updateFavButton() {
+  favBtn.textContent = isFavorite(currentPlace) ? "Remove from favorites" : "Add to favorites";
+}
+favBtn.addEventListener("click", function () {
+  var favs = loadFavorites();
+  if (isFavorite(currentPlace)) {
+    favs = favs.filter(function (f) { return !sameFav(f, currentPlace); });
+    setStatus(currentPlace.name + " removed from favorites.");
+  } else {
+    favs.push(currentPlace);
+    setStatus(currentPlace.name + " added to favorites.");
+  }
+  saveFavorites(favs);
+  updateFavButton();
+  drawFavorites();
+});
+
+// ---- Draw the favorites list: one button to open, one to remove ----
+function drawFavorites() {
+  var favs = loadFavorites();
+  var ul = $("favs");
+  ul.textContent = "";
+  $("noFavs").hidden = favs.length > 0;
+  favs.forEach(function (p) {
+    var li = document.createElement("li");
+    var open = document.createElement("button");
+    open.type = "button"; open.className = "plain";
+    open.textContent = placeLabel(p);
+    open.addEventListener("click", function () { choicesBox.hidden = true; showPlace(p); });
+    var del = document.createElement("button");
+    del.type = "button"; del.className = "plain";
+    del.textContent = "Remove";
+    del.setAttribute("aria-label", "Remove " + placeLabel(p) + " from favorites");
+    del.addEventListener("click", function () {
+      saveFavorites(loadFavorites().filter(function (f) { return !sameFav(f, p); }));
+      drawFavorites();
+      if (currentPlace) updateFavButton();
+      setStatus(p.name + " removed from favorites.");
+    });
+    li.appendChild(open); li.appendChild(del);
+    ul.appendChild(li);
+  });
+}
+
+// ---- Unit switch: save the choice, then ask again for the place on screen ----
+function setUnit(u) {
+  unit = u;
+  saveUnit();
+  $("unitF").setAttribute("aria-pressed", String(u === "fahrenheit"));
+  $("unitC").setAttribute("aria-pressed", String(u === "celsius"));
+  if (currentPlace && !weatherBox.hidden) showPlace(currentPlace);
+}
+$("unitF").addEventListener("click", function () { setUnit("fahrenheit"); });
+$("unitC").addEventListener("click", function () { setUnit("celsius"); });
+
+// ---- Search form: runs only when the person presses Search or Enter ----
+$("searchForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var q = $("place").value.trim();
+  if (q) searchPlaces(q);
+});
+
+// ---- Start-up: restore unit, draw favorites, open the first favorite ----
+loadUnit();
+$("unitF").setAttribute("aria-pressed", String(unit === "fahrenheit"));
+$("unitC").setAttribute("aria-pressed", String(unit === "celsius"));
+drawFavorites();
+var firstFavs = loadFavorites();
+if (firstFavs.length > 0) showPlace(firstFavs[0]);
+</script>
+</body>
+</html>
