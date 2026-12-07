@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<!--
+  Shopping List Tracker
+  v1.0 - initial build: categories, items with link + details, check-off,
+         copy/share/import, installable (manifest.json), install help.
+
+  Libraries: none. Plain HTML, CSS and vanilla JavaScript only.
+  Nothing is sent to any server; all data stays in this browser (localStorage).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping List Tracker</title>
+  <meta name="description" content="Shopping lists by category, with links and details.">
+  <meta name="theme-color" content="#2f7d5b">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    /* ---- Colors and basics ---- */
+    :root { --bg:#fbf7f0; --card:#fff; --ink:#26302b; --muted:#5c6b63; --green:#2f7d5b; --line:#d9d2c3; --danger:#a63d2f; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    main { max-width:46rem; margin:0 auto; padding:1rem; }
+    h1 { margin:.2rem 0 1rem; font-size:1.7rem; color:var(--green); }
+    h2 { margin:0; font-size:1.2rem; }
+    section, details.box { background:var(--card); border:1px solid var(--line); border-radius:.75rem; padding:1rem; margin-bottom:1rem; }
+    summary { cursor:pointer; font-weight:600; }
+    /* ---- Form controls: big enough to tap ---- */
+    label { display:block; font-size:.9rem; font-weight:600; margin:.5rem 0 .2rem; }
+    input[type=text], textarea { width:100%; padding:.6rem; font:inherit; border:1px solid var(--line); border-radius:.5rem; background:#fff; color:var(--ink); }
+    textarea { min-height:6rem; resize:vertical; }
+    button { min-height:2.75rem; padding:.45rem .9rem; font:inherit; font-weight:600; border-radius:.5rem; border:1px solid var(--green); background:var(--green); color:#fff; cursor:pointer; }
+    button.plain { background:#fff; color:var(--green); }
+    button.danger { background:#fff; color:var(--danger); border-color:var(--danger); }
+    :focus-visible { outline:3px solid #e0a100; outline-offset:2px; }
+    .row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; }
+    .row > .grow { flex:1 1 12rem; }
+    .head { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; margin-bottom:.5rem; }
+    .actions { display:flex; flex-wrap:wrap; gap:.4rem; }
+    /* ---- Items ---- */
+    ul.items { list-style:none; margin:0; padding:0; }
+    li.item { display:flex; gap:.6rem; align-items:flex-start; padding:.55rem 0; border-top:1px solid var(--line); }
+    li.item input[type=checkbox] { width:1.5rem; height:1.5rem; margin-top:.2rem; flex:none; accent-color:var(--green); }
+    .info { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .info .name { font-weight:600; }
+    .info .details { color:var(--muted); font-size:.92rem; }
+    li.done .name { text-decoration:line-through; color:var(--muted); }
+    .empty, .hint { color:var(--muted); font-size:.92rem; }
+    a { color:#1d5f8a; }
+    #status { min-height:1.4rem; font-weight:600; color:var(--green); }
+    #status.error { color:var(--danger); }
+    ol.steps { margin:.4rem 0 0; padding-left:1.3rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Shopping List Tracker</h1>
+
+  <!-- Install help: JavaScript hides this once the app is already installed -->
+  <details class="box" id="install-help">
+    <summary>Put it on your home screen</summary>
+    <p><strong>iPhone or iPad (Safari):</strong></p>
+    <ol class="steps"><li>Tap the Share button.</li><li>Choose "Add to Home Screen".</li><li>Tap "Add".</li></ol>
+    <p><strong>Android (Chrome):</strong></p>
+    <ol class="steps"><li>Tap the menu (three dots).</li><li>Choose "Install app" or "Add to Home screen".</li><li>Tap "Install".</li></ol>
+    <p><strong>Laptop (Chrome or Edge):</strong></p>
+    <ol class="steps"><li>Click the install icon at the right end of the address bar, or open the menu.</li><li>Choose "Install Shopping List Tracker".</li><li>Click "Install".</li></ol>
+    <button type="button" id="install-btn" hidden>Install now</button>
+  </details>
+
+  <!-- Add a category -->
+  <section aria-labelledby="add-cat-h">
+    <h2 id="add-cat-h">Add a category</h2>
+    <form id="cat-form" class="row">
+      <div class="grow">
+        <label for="cat-name">Category name (for example Groceries)</label>
+        <input type="text" id="cat-name" maxlength="40" required autocomplete="off">
+      </div>
+      <button type="submit">Add category</button>
+    </form>
+  </section>
+
+  <div id="lists" aria-live="polite"></div>
+
+  <!-- Copy / share / import -->
+  <section aria-labelledby="share-h">
+    <h2 id="share-h">Share or import a list</h2>
+    <p class="hint">Copy this text and send it to someone. They paste it into the box below in their own copy of this app.</p>
+    <label for="share-text">Your lists as shareable text</label>
+    <textarea id="share-text" readonly></textarea>
+    <div class="actions" style="margin-top:.5rem">
+      <button type="button" id="copy-btn">Copy my lists</button>
+      <button type="button" id="share-btn" class="plain" hidden>Share…</button>
+    </div>
+    <label for="import-text">Paste a list someone shared with you</label>
+    <textarea id="import-text" placeholder="Paste the shared text here"></textarea>
+    <div class="actions" style="margin-top:.5rem">
+      <button type="button" id="import-btn">Import</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<script>
+/* =====================================================================
+   EDITABLE SETTINGS - change things here, nowhere else in the code.
+   ===================================================================== */
+const SETTINGS = {
+  // Every localStorage name starts with this. Make it your folder name plus a dash.
+  STORAGE_PREFIX: "shopping-list-",
+  // Categories created the very first time the app opens (set to [] for none).
+  STARTER_CATEGORIES: ["Groceries", "Household", "Gifts"]
+};
+
+/* v1.0 - initial build */
+
+/* ---------- Saved data ----------
+   data.categories = [ { id, name, items: [ { id, name, url, details, done } ] } ] */
+const DATA_KEY = SETTINGS.STORAGE_PREFIX + "data";
+let data = { categories: [] };
+
+/* Which item is being edited right now (null = none), and where to put keyboard focus after a redraw. */
+let editing = null;      // { catId, itemId }
+let focusSelector = null;
+
+/* Make a short unique id. */
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* Tiny helper to build elements safely (text is never treated as HTML). */
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, "");
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) el.append(c);
+  return el;
+}
+
+/* Only allow web links (http/https). Adds https:// if the person left it off. Returns "" if not usable. */
+function cleanUrl(text) {
+  let t = String(text || "").trim();
+  if (!t) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = "https://" + t;
+  try {
+    const u = new URL(t);
+    return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+  } catch (e) { return ""; }
+}
+
+/* Turn any untrusted list of categories (from storage or an import) into clean, safe data with fresh ids. */
+function sanitize(cats) {
+  const out = [];
+  if (!Array.isArray(cats)) return out;
+  for (const c of cats.slice(0, 100)) {
+    const name = String((c && c.name) || "").trim().slice(0, 40);
+    if (!name) continue;
+    const items = [];
+    for (const i of ((c && Array.isArray(c.items)) ? c.items : []).slice(0, 500)) {
+      const iname = String((i && i.name) || "").trim().slice(0, 80);
+      if (!iname) continue;
+      items.push({ id: uid(), name: iname, url: cleanUrl(i.url), details: String(i.details || "").trim().slice(0, 120), done: i.done === true });
+    }
+    out.push({ id: uid(), name, items });
+  }
+  return out;
+}
+
+/* Load from this browser; first time ever, create the starter categories. */
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(DATA_KEY); } catch (e) {}
+  if (raw) {
+    try { data.categories = sanitize(JSON.parse(raw).categories); return; } catch (e) {}
+  }
+  data.categories = SETTINGS.STARTER_CATEGORIES.map(n => ({ id: uid(), name: n, items: [] }));
+}
+
+/* Save to this browser (ignore errors such as private mode). */
+function save() {
+  try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+/* Show a message in the status line (screen readers announce it). */
+function say(msg, isError) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  s.className = isError ? "error" : "";
+}
+
+/* ---------- Drawing the lists ---------- */
+function render() {
+  const box = document.getElementById("lists");
+  box.replaceChildren();
+  if (!data.categories.length) box.append(h("p", { class: "empty" }, "No categories yet. Add one above."));
+
+  for (const cat of data.categories) {
+    const isEditingHere = editing && editing.catId === cat.id;
+    const editItem = isEditingHere ? cat.items.find(i => i.id === editing.itemId) : null;
+
+    /* Category header with rename / clear / delete buttons */
+    const head = h("div", { class: "head" },
+      h("h2", { id: "h-" + cat.id }, cat.name),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "plain", "aria-label": "Rename " + cat.name, onclick: () => renameCat(cat) }, "Rename"),
+        h("button", { type: "button", class: "plain", "aria-label": "Remove checked items from " + cat.name, onclick: () => clearDone(cat) }, "Clear checked"),
+        h("button", { type: "button", class: "danger", "aria-label": "Delete category " + cat.name, onclick: () => deleteCat(cat) }, "Delete")));
+
+    /* The items */
+    const list = h("ul", { class: "items" });
+    for (const it of cat.items) {
+      const nameEl = it.url
+        ? h("a", { href: it.url, target: "_blank", rel: "noopener noreferrer" }, it.name)
+        : document.createTextNode(it.name);
+      list.append(h("li", { class: "item" + (it.done ? " done" : "") },
+        h("input", { type: "checkbox", checked: it.done, "aria-label": "Bought: " + it.name, onchange: e => { it.done = e.target.checked; save(); render(); } }),
+        h("div", { class: "info" },
+          h("div", { class: "name" }, nameEl),
+          it.details ? h("div", { class: "details" }, it.details) : null),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "plain", "aria-label": "Edit " + it.name, onclick: () => { editing = { catId: cat.id, itemId: it.id }; focusSelector = "#in-" + cat.id; render(); } }, "Edit"),
+          h("button", { type: "button", class: "danger", "aria-label": "Delete " + it.name, onclick: () => { cat.items = cat.items.filter(x => x !== it); save(); render(); } }, "Delete"))));
+    }
+
+    /* The add / edit item form for this category */
+    const form = h("form", { onsubmit: e => { e.preventDefault(); submitItem(cat, form); } },
+      h("label", { for: "in-" + cat.id }, "Item name"),
+      h("input", { type: "text", id: "in-" + cat.id, name: "name", maxlength: "80", required: true, autocomplete: "off", value: editItem ? editItem.name : null }),
+      h("label", { for: "iu-" + cat.id }, "Web link (optional)"),
+      h("input", { type: "text", id: "iu-" + cat.id, name: "url", inputmode: "url", autocomplete: "off", placeholder: "https://…", value: editItem ? editItem.url : null }),
+      h("label", { for: "id-" + cat.id }, "Details (size, color, quantity…)"),
+      h("input", { type: "text", id: "id-" + cat.id, name: "details", maxlength: "120", autocomplete: "off", value: editItem ? editItem.details : null }),
+      h("div", { class: "actions", style: "margin-top:.6rem" },
+        h("button", { type: "submit" }, editItem ? "Save changes" : "Add item"),
+        editItem ? h("button", { type: "button", class: "plain", onclick: () => { editing = null; render(); } }, "Cancel") : null));
+
+    box.append(h("section", { "aria-labelledby": "h-" + cat.id },
+      head,
+      cat.items.length ? list : h("p", { class: "empty" }, "No items yet."),
+      form));
+  }
+
+  /* Keep the shareable text up to date */
+  document.getElementById("share-text").value = makeShareText();
+
+  /* Put keyboard focus back where the person was working */
+  if (focusSelector) {
+    const el = document.querySelector(focusSelector);
+    if (el) el.focus();
+    focusSelector = null;
+  }
+}
+
+/* ---------- Actions ---------- */
+/* Add a new item, or save changes to the item being edited. */
+function submitItem(cat, form) {
+  const f = form.elements;
+  const name = f.name.value.trim();
+  if (!name) return;
+  const url = cleanUrl(f.url.value);
+  if (f.url.value.trim() && !url) { say("That link doesn't look like a web address. Items need an http or https link.", true); f.url.focus(); return; }
+  say("");
+  const fields = { name, url, details: f.details.value.trim() };
+  if (editing && editing.catId === cat.id) {
+    Object.assign(cat.items.find(i => i.id === editing.itemId) || {}, fields);
+    editing = null;
+  } else {
+    cat.items.push({ id: uid(), done: false, ...fields });
+  }
+  save();
+  focusSelector = "#in-" + cat.id;
+  render();
+}
+
+function renameCat(cat) {
+  const n = prompt("New name for this category:", cat.name);
+  if (n && n.trim()) { cat.name = n.trim().slice(0, 40); save(); render(); }
+}
+
+function deleteCat(cat) {
+  if (!confirm('Delete "' + cat.name + '" and all of its items?')) return;
+  data.categories = data.categories.filter(c => c !== cat);
+  save();
+  render();
+}
+
+function clearDone(cat) {
+  const n = cat.items.filter(i => i.done).length;
+  if (!n) { say("Nothing is checked in " + cat.name + "."); return; }
+  if (!confirm("Remove " + n + " checked item(s) from " + cat.name + "?")) return;
+  cat.items = cat.items.filter(i => !i.done);
+  save();
+  render();
+}
+
+/* Add-category form */
+document.getElementById("cat-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = document.getElementById("cat-name");
+  const name = input.value.trim().slice(0, 40);
+  if (!name) return;
+  data.categories.push({ id: uid(), name, items: [] });
+  input.value = "";
+  save();
+  focusSelector = "#cat-name";
+  render();
+});
+
+/* ---------- Share and import ---------- */
+/* The shareable text is plain JSON with a label so the importer can recognize it. */
+function makeShareText() {
+  return JSON.stringify({
+    app: "shopping-list-share", version: 1,
+    categories: data.categories.map(c => ({
+      name: c.name,
+      items: c.items.map(i => ({ name: i.name, url: i.url, details: i.details, done: i.done }))
+    }))
+  }, null, 1);
+}
+
+/* Copy to the clipboard (with a fallback for older browsers). */
+document.getElementById("copy-btn").addEventListener("click", async () => {
+  const box = document.getElementById("share-text");
+  try { await navigator.clipboard.writeText(box.value); say("Copied. Now paste it into a message."); }
+  catch (e) { box.select(); say(document.execCommand("copy") ? "Copied. Now paste it into a message." : "Select the text and copy it by hand.", false); }
+});
+
+/* The phone/laptop share sheet, only where the browser supports it. */
+const shareBtn = document.getElementById("share-btn");
+if (navigator.share) {
+  shareBtn.hidden = false;
+  shareBtn.addEventListener("click", () => {
+    navigator.share({ title: "My shopping lists", text: makeShareText() }).catch(() => {});
+  });
+}
+
+/* Import: check the text, ask first, then merge into existing categories. */
+document.getElementById("import-btn").addEventListener("click", () => {
+  const box = document.getElementById("import-text");
+  let parsed;
+  try { parsed = JSON.parse(box.value.trim()); } catch (e) { say("That text could not be read. Paste the whole shared text.", true); return; }
+  if (!parsed || parsed.app !== "shopping-list-share") { say("That doesn't look like a shared shopping list.", true); return; }
+  const incoming = sanitize(parsed.categories);
+  const count = incoming.reduce((n, c) => n + c.items.length, 0);
+  if (!incoming.length) { say("Nothing to import was found.", true); return; }
+  if (!confirm("Add " + incoming.length + " categor" + (incoming.length === 1 ? "y" : "ies") + " and " + count + " item(s) to your lists? Your current lists stay as they are.")) return;
+
+  for (const c of incoming) {
+    const mine = data.categories.find(x => x.name.toLowerCase() === c.name.toLowerCase());
+    if (!mine) { data.categories.push(c); continue; }
+    for (const i of c.items) {
+      const dup = mine.items.some(x => x.name.toLowerCase() === i.name.toLowerCase() && x.url === i.url);
+      if (!dup) mine.items.push(i);
+    }
+  }
+  box.value = "";
+  save();
+  render();
+  say("Imported " + count + " item(s).");
+});
+
+/* ---------- Install help ---------- */
+const help = document.getElementById("install-help");
+const installBtn = document.getElementById("install-btn");
+let installPrompt = null;
+
+/* True when the app is running from the home screen / installed window. */
+function isInstalled() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+function updateInstallHelp() { help.hidden = isInstalled(); }
+updateInstallHelp();
+window.matchMedia("(display-mode: standalone)").addEventListener("change", updateInstallHelp);
+
+/* Chrome/Edge/Android offer a one-tap install; show the button when they do. */
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; installBtn.hidden = false; });
+installBtn.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  installBtn.hidden = true;
+});
+window.addEventListener("appinstalled", updateInstallHelp);
+
+/* ---------- Start ---------- */
+load();
+render();
+</script>
+</body>
+</html>
