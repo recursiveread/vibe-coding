@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <!--
-  Julia's Watercolors — a personal, single-file webpage
+ My Watercolors — a personal, single-file webpage
   v1.1 — added a previous/next gallery slider with wraparound
 
   WHAT THIS FILE IS:
   A single, self-contained HTML page (HTML + CSS + JS all in one file) that
-  celebrates Julia's watercolor painting hobby. No build tools, no
+  celebrates my watercolor painting hobby. No build tools, no
   frameworks, no server, no data collection — everything runs entirely in
   the visitor's browser.
 
   IMAGES THIS FILE EXPECTS (place them in the SAME FOLDER as this file):
-    - plein-air.jpg   (the painting from Julia's summer plein air class)
+    - plein-air.jpg   (the painting from my summer plein air class)
     - bluebird.jpg    (gallery painting)
     - goldfinch.jpg   (gallery painting)
     - maureen.jpg     (gallery painting)
@@ -20,8 +20,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Julia's Watercolors</title>
-  <meta name="description" content="A personal page about Julia's watercolor painting hobby — birds, flowers, cats, and a summer of painting outdoors." />
+  <title>My Watercolors</title>
+  <meta name="description" content="A personal page about my watercolor painting hobby — birds, flowers, cats, and a summer of painting outdoors." />
 
   <!-- Google Fonts via CDN: a warm serif (Fraunces) for headings/personality,
        paired with a clean, readable sans-serif (Inter) for body text. -->
@@ -510,7 +510,7 @@
   <div class="page">
 
     <header class="hero">
-      <h1>Julia's Watercolors</h1>
+      <h1>My Watercolors</h1>
       <p class="tagline">Birds, flowers, cats, and everything blooming in between.</p>
     </header>
 
@@ -519,12 +519,12 @@
       <!-- ============================================================
            FEATURED PIECE: the plein air painting. This gets the most
            visual weight on the page since it's the newest and most
-           personally significant piece Julia mentioned.
+           personally significant piece I mentioned.
            ============================================================ -->
       <section class="featured" aria-labelledby="featured-heading">
         <h2 id="featured-heading" class="visually-hidden">Featured painting</h2>
         <figure>
-          <img src="plein-air.jpg" alt="A watercolor painting made outdoors during Julia's plein air class" />
+          <img src="plein-air.jpg" alt="A watercolor painting made outdoors during my plein air class" />
           <figcaption>
             <span class="label">Fresh off the easel</span>
             This one was painted outdoors this summer, during my first plein air class —
@@ -631,7 +631,7 @@
                     data-full-src="maureen.jpg"
                     data-caption="Maureen, who supervises most of my painting sessions."
                   >
-                    <img src="maureen.jpg" alt="Watercolor painting of Julia's cat, Maureen" />
+                    <img src="maureen.jpg" alt="Watercolor painting of my cat, Maureen" />
                   </button>
                   <figcaption>Maureen, keeping watch</figcaption>
                 </figure>
@@ -824,30 +824,6 @@
     nextButton.addEventListener('click', showNextSlide);
     prevButton.addEventListener('click', showPreviousSlide);
   </script>
-<a class="home-link" href="../">← Back to home</a>
 
-<style>
-  /* Small, fixed link in the top-left corner so it's always easy to find */
-  .home-link {
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    z-index: 1000;              /* keeps it above other content */
-    padding: 8px 14px;
-    background: #fff;
-    color: #1f2a44;
-    font: 600 16px/1.2 system-ui, sans-serif;
-    text-decoration: none;
-    border: 2px solid #1f2a44;
-    border-radius: 999px;
-  }
-  .home-link:hover { background: #f9d3dc; }
-
-  /* Clear purple outline when reached by keyboard */
-  .home-link:focus-visible {
-    outline: 4px solid #7b4b94;
-    outline-offset: 3px;
-  }
-</style>
 </body>
 </html>
