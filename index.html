@@ -1,321 +1,203 @@
 <!DOCTYPE html>
-<!-- v1.0 - initial build: home page linking to Julia's six small web apps -->
+<!--
+  RecursiveRead's AI App Portfolio - front page
+  Libraries: none. Everything is plain HTML, CSS and vanilla JavaScript in this one file.
+  Fonts: system fonts only. No data is sent anywhere; the page only shows what is written below.
+  Version history:
+    v1.0 - initial build (featured apps, What I learned, everything else)
+-->
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <!-- Makes the page scale properly on phones instead of looking zoomed out -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Julia's Vibe-Coding Project Page</title>
-  <meta name="description" content="Julia's home page: small web apps built while learning to code with AI.">
-
-  <!-- Two friendly Google Fonts. If they can't load, the fallback fonts below kick in. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
-
-  <style>
-    /* v1.0 - styles */
-
-    /* ---------- Colors and sizes live here so they're easy to change ---------- */
-    :root {
-      --paper: #f3f7f8;        /* soft blue-grey page background */
-      --ink: #1f2a44;          /* dark navy for text (strong contrast on the paper color) */
-      --ink-soft: #46516b;     /* slightly lighter navy for secondary text */
-      --teal: #cfeee9;         /* paint swatch colors, one per project card */
-      --plum: #e4d5f0;
-      --butter: #fbe9b7;
-      --blush: #f9d3dc;
-      --sky: #d0e4f7;
-      --mint: #d6efc9;
-      --peach: #fbdcc4;        
-      --periwinkle: #d9dcf5;  
-      --lime: #e6f2b5;         
-      --sand: #efe4d3;         
-      --coral: #f6c6bd;        
-      --cloud: #e4e8ec;      
-      --focus: #7b4b94;        /* purple outline shown when you tab to a link */
-      --radius: 22px;
-    }
-
-    /* Include padding and borders inside an element's width so layouts don't overflow */
-    *, *::before, *::after { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: "Nunito", system-ui, sans-serif;
-      font-size: 1.125rem;
-      line-height: 1.6;
-      color: var(--ink);
-      background: var(--paper);
-    }
-
-    /* ---------- Skip link: lets keyboard users jump past the intro ---------- */
-    .skip-link {
-      position: absolute;
-      left: 1rem;
-      top: -4rem;              /* hidden above the screen until focused */
-      background: var(--ink);
-      color: #fff;
-      padding: .6rem 1rem;
-      border-radius: 10px;
-      z-index: 10;
-    }
-    .skip-link:focus { top: 1rem; }
-
-    /* ---------- Header / intro ---------- */
-    header {
-      position: relative;
-      overflow: hidden;        /* keeps the paint blobs from causing sideways scrolling */
-      padding: 4rem 1.5rem 3rem;
-    }
-
-    /* Soft blurry "watercolor" blobs behind the title, made from plain CSS gradients */
-    header::before {
-      content: "";
-      position: absolute;
-      inset: -20% -10% auto -10%;
-      height: 120%;
-      background:
-        radial-gradient(circle at 15% 30%, var(--blush) 0 18%, transparent 45%),
-        radial-gradient(circle at 80% 20%, var(--sky) 0 20%, transparent 48%),
-        radial-gradient(circle at 55% 80%, var(--butter) 0 16%, transparent 44%);
-      opacity: .9;
-      z-index: 0;
-    }
-
-    .intro {
-      position: relative;      /* sits above the blobs */
-      z-index: 1;
-      max-width: 40rem;
-      margin: 0 auto;
-    }
-
-    h1 {
-      font-family: "Bricolage Grotesque", system-ui, sans-serif;
-      font-weight: 800;
-      font-size: clamp(2.2rem, 7vw, 3.75rem);   /* grows with screen size, within limits */
-      line-height: 1.1;
-      margin: 0 0 1rem;
-    }
-
-    .greeting {
-      font-weight: 600;
-      color: var(--ink-soft);
-      margin: 0 0 .5rem;
-    }
-
-    .intro p { margin: 0 0 1rem; max-width: 34rem; }
-
-    /* ---------- Project grid ---------- */
-    main { padding: 1rem 1.5rem 4rem; }
-
-    h2 {
-      font-family: "Bricolage Grotesque", system-ui, sans-serif;
-      font-size: 1.75rem;
-      max-width: 60rem;
-      margin: 0 auto 1.25rem;
-    }
-
-    /* Auto-fitting grid: 1 column on phones, 2 on tablets, 3 on desktops */
-    .projects {
-      list-style: none;
-      margin: 0 auto;
-      padding: 0;
-      max-width: 60rem;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-      gap: 1.25rem;
-    }
-
-    /* Each whole card is one big link, which is easy to tap and easy to tab to */
-    .card {
-      display: block;
-      height: 100%;
-      padding: 1.5rem;
-      border-radius: var(--radius);
-      color: var(--ink);
-      text-decoration: none;
-      background: var(--swatch);
-      border: 2px solid transparent;
-      transition: transform .2s ease, border-color .2s ease;
-    }
-    .card:hover { transform: translateY(-4px); border-color: var(--ink); }
-
-    .card .icon { font-size: 2rem; display: block; margin-bottom: .5rem; }
-
-    .card h3 {
-      font-family: "Bricolage Grotesque", system-ui, sans-serif;
-      font-size: 1.35rem;
-      margin: 0 0 .25rem;
-    }
-
-    .card p { margin: 0; font-size: 1rem; }
-
-    /* Give each card its own paint color by setting the --swatch variable */
-    .c-pomodoro   { --swatch: var(--teal); }
-    .c-qr         { --swatch: var(--sky); }
-    .c-paint      { --swatch: var(--plum); }
-    .c-cats       { --swatch: var(--butter); }
-    .c-recipes    { --swatch: var(--blush); }
-    .c-magic8ball { --swatch: var(--mint); }
-    .c-decision   { --swatch: var(--peach); }
-    .c-breathing  { --swatch: var(--periwinkle); }
-    .c-adventure  { --swatch: var(--lime); }
-
-    /* ---------- Keyboard focus: a thick, obvious outline ---------- */
-    a:focus-visible {
-      outline: 4px solid var(--focus);
-      outline-offset: 3px;
-    }
-
-    footer {
-      text-align: center;
-      padding: 2rem 1.5rem 3rem;
-      color: var(--ink-soft);
-      font-size: 1rem;
-    }
-
-    /* ---------- Respect people who turn off animations in their device settings ---------- */
-    @media (prefers-reduced-motion: reduce) {
-      .card { transition: none; }
-      .card:hover { transform: none; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RecursiveRead - AI App Portfolio</title>
+<style>
+  /* Colors and fonts are set once here so they are easy to change. */
+  :root {
+    --bg: #f3f6f8; --card: #ffffff; --ink: #1d2b36; --soft: #4a5b68;
+    --line: #c9d5dd; --accent: #0b5e73; --tag: #ffe29a;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1.05rem/1.6 var(--sans); }
+  .wrap { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
+  h1, h2, h3 { font-family: var(--serif); line-height: 1.2; }
+  h1 { font-size: clamp(3rem, 10vw, 5.5rem); margin: 0; }
+  h2 { font-size: 1.9rem; margin: 3rem 0 1rem; }
+  h3 { font-size: 1.5rem; margin: 0 0 .5rem; }
+  header { padding: 3.5rem 0 1rem; }
+  .intro { font-size: 1.4rem; color: var(--soft); margin: .5rem 0 0; }
+  a { color: var(--accent); }
+  a:focus-visible, .skip:focus { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .skip { position: absolute; left: -999px; background: var(--card); padding: .5rem 1rem; }
+  .skip:focus { left: 1rem; top: 1rem; }
+  /* One featured app: picture beside text on wide screens, stacked on phones. */
+  .app { background: var(--card); border: 1px solid var(--line); border-radius: .6rem;
+         padding: 1.25rem; margin: 0 0 1.5rem; display: grid; gap: 1.25rem; }
+  @media (min-width: 52rem) { .app { grid-template-columns: 20rem 1fr; } }
+  .app img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: .4rem; display: block; }
+  .tags { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: .5rem 0 1rem; }
+  .tags li { background: var(--tag); padding: .1rem .7rem; border-radius: 1rem; font-size: .95rem; }
+  dt { font-weight: 700; margin-top: .9rem; }
+  dd { margin: .2rem 0 0; }
+  .open { display: inline-block; margin-top: 1.1rem; padding: .55rem 1.1rem; background: var(--accent);
+          color: #fff; border-radius: .4rem; text-decoration: none; font-weight: 700; }
+  .learned p { max-width: 42rem; margin: .3rem 0 0; }
+  .learned h3 { font-size: 1.2rem; margin-top: 1.4rem; }
+  .how { margin: 2rem 0 0; font-size: 1.15rem; font-weight: 700; }
+  .more { columns: 16rem; padding-left: 1.2rem; }
+  .more li { margin-bottom: .4rem; break-inside: avoid; }
+  footer { padding: 2rem 0 3rem; }
+</style>
 </head>
-
 <body>
-  <!-- Skip link: first thing a keyboard user tabs to -->
-  <a class="skip-link" href="#projects">Skip to projects</a>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <h1 id="name"></h1>
+  <p class="intro" id="intro"></p>
+</header>
+<main id="main" class="wrap">
+  <section aria-labelledby="featured-h"><h2 id="featured-h">Featured apps</h2><div id="featured"></div></section>
+  <section aria-labelledby="learned-h" class="learned"><h2 id="learned-h">What I learned</h2><div id="learned"></div></section>
+  <p class="how" id="how"></p>
+  <section aria-labelledby="more-h"><h2 id="more-h">Everything else I built</h2><ul class="more" id="more"></ul></section>
+</main>
+<footer class="wrap"></footer>
 
-  <header>
-    <div class="intro">
-      <!-- The greeting text is filled in by the JavaScript at the bottom of the page -->
-      <p class="greeting" id="greeting">Hi there!</p>
-      <h1>Hi, I'm Julia.</h1>
-      <p>I'm learning to code with a little help from AI, and this is where I keep the small apps and pages I've built along the way.</p>
-    </div>
-  </header>
+<script>
+/* ==========================================================================
+   EDITABLE CONTENT - everything you can change on this page lives in SITE.
+   Change the words here; nothing else in the file needs to be touched.
+   ========================================================================== */
+var SITE = {
+  name: "RecursiveRead",
+  intro: "Welcome to my AI app portfolio",
+  howBuilt: "All apps were built with AI (Claude).",
 
-  <main>
-    <h2 id="projects-heading">Things I've made</h2>
+  /* Featured apps, best first. "link" is the folder name, "image" the screenshot. */
+  featured: [
+    {
+      title: "Caterpillar Harvest", link: "my-game", image: "images/game.png",
+      alt: "The homescreen for a video game",
+      does: "It's a game where you have to save all of the vegetables in the garden before the caterpillars eat them",
+      tags: ["Claude", "HTML", "JavaScript"],
+      story: [
+        ["The problem it solves", "It was an assignment to create a game, and I had made a caterpillar-themed app for the previous assignment, so I kept the theme going. In Caterpillar Harvest, you harvest the vegetables in your garden as they ripen before the caterpillars get to them and eat them. There are 5 levels, and if you save more than half of the vegetables, you win."],
+        ["How I asked for it", "I described the idea of harvesting vegetables as they ripen before the caterpillars eat them, and I asked for 5 levels and a fun cartoon-like animation feel. The AI chose how to score it. I came up with the special vegetables myself, which are rarer, ripen slower, and are worth more points."],
+        ["What broke", "Nothing really broke, but it took several tries to get the gameplay to feel right. I wanted level 1 to start with only a couple of caterpillars moving slowly, then add more and move faster as the levels progressed. At first it was too easy because the caterpillars only came in from the sides of the screen."],
+        ["What I changed", "I changed it so the caterpillars could come from any direction. I still had to make them faster, so I told the AI to make them faster and also adjusted the number in the webpage myself. I played it on my desktop and my phone to check that it felt right. The special vegetables worked the first time, and the AI added a special noise when you click on them."]
+      ]
+    },
+    {
+      title: "Choose Your Own Adventure: Haunted House", link: "adventure", image: "images/choose.png",
+      alt: "A black and white pixel art image of a haunted Victorian cottage",
+      does: "It's a Choose Your Own Adventure game",
+      tags: ["Claude", "HTML", "JavaScript"],
+      story: [
+        ["The problem it solves", "My assignment was to make a choose-your-own-adventure game, and it was around Halloween. I chose a haunted house game in the style of Uninvited, which I remember playing on my family's Mac IIe when I was a kid."],
+        ["How I asked for it", "My first message was something like a choose your own adventure game starting outside a haunted Victorian cottage. When the AI gave me a very basic image of rectangles and triangles, I asked for specific details like a wrought iron fence, a dead tree in the yard, a single-story cottage with a round attic window, and an evening setting sun. I had to get really specific with my prompts to describe room details."],
+        ["What broke", "The first picture had very little detail, and the rooms took several tries to get right. When I tried to describe a wolf-like monster with sharp teeth, it looked like something a toddler drew. The creaking door sound never came out right and sounded like air being let out of a balloon, and I was limited to AI-generated sound files."],
+        ["What I changed", "I gave up on the monster and used two glowing eyes in the dark instead, which worked well enough the first time. I took out the creaking door and kept the bats squeaking, the ghost moaning, and the cheerful little tune at the end in the pumpkin patch. I kept refining the pictures with details like stars in the sky and an arched front door in place of a rectangular one, and at some point I had to finish and hand it in."]
+      ]
+    },
+    {
+      title: "Weather App", link: "weather", image: "images/weather.png",
+      alt: "A screenshot of an app to select a city and display the weather forecast",
+      does: "It shows the weather and AQI for a selected city and suggests what you should wear for the day",
+      tags: ["Claude", "HTML", "JavaScript", "Open Meteo API"],
+      story: [
+        ["The problem it solves", "The assignment was to use an API, and I thought it would be handy to have a weather app that showed the details I wanted to see: AQI, wind chill, and what to wear. Sometimes you just want to know if you need to bring a coat! We also get wildfire smoke sometimes, so I use the AQI to decide if I can open the windows that day or should stay indoors more."],
+        ["How I asked for it", "I asked the AI to build a weather app that used the Open Meteo API and allowed someone to select the city for the forecast. AQI and what to wear came later: I thought AQI was missing, and I thought what to wear would be fun. I left the advice rules up to the assistant, and so far it has matched what I'd actually wear."],
+        ["What broke", "Nothing broke, because the AI did a good job. I tested different cities, and they all worked fine."],
+        ["What I changed", "I added favorites so I can save the places I travel to for quick reference. I also made the app installable so I could put it on my phone's home screen, using the assignment's wording, and it worked. The icon is an AI-made sun and cloud. There's nothing wrong with it, but it's a little boring, so next time I might spend more time making it more fun."]
+      ]
+    }
+  ],
 
-    <!-- The list of links. Screen readers announce "list, 6 items", which helps navigation. -->
-    <ul class="projects" id="projects" aria-labelledby="projects-heading">
-      <li>
-        <a class="card c-pomodoro" href="pomodoro/">
-          <span class="icon" aria-hidden="true">🍅</span>
-          <h3>Pomodoro Timer</h3>
-          <p>Focus in short bursts, then take a break.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-qr" href="qr-code/">
-          <span class="icon" aria-hidden="true">📱</span>
-          <h3>QR Code Generator</h3>
-          <p>Turn any link or text into a QR code.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-paint" href="my-page/">
-          <span class="icon" aria-hidden="true">🎨</span>
-          <h3>Watercolor Paintings</h3>
-          <p>A look at my watercolor art.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-cats" href="pictures/">
-          <span class="icon" aria-hidden="true">🐱</span>
-          <h3>Cat Card Slider</h3>
-          <p>Flip through pictures of my cats.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-recipes" href="recipe/">
-          <span class="icon" aria-hidden="true">🍪</span>
-          <h3>Cookie Recipe</h3>
-          <p>Something tasty to bake.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-magic8ball" href="magic-8-ball/">
-          <span class="icon" aria-hidden="true">🎱</span>
-          <h3>Magic 8 Ball</h3>
-          <p>Answer your questions.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-decision" href="decision-maker/">
-          <span class="icon" aria-hidden="true">❓</span>
-          <h3>Decision Maker</h3>
-          <p>Can't decide? This can help!</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-breathing" href="breathing/">
-          <span class="icon" aria-hidden="true">🍃</span>
-          <h3>Breathing Buddy</h3>
-          <p>Breathing timer for relaxation.</p>
-        </a>
-      </li>
-      <li>
-        <a class="card c-adventure" href="adventure/">
-          <span class="icon" aria-hidden="true">🎃</span>
-          <h3>Choose Your Own Adventure</h3>
-          <p>A classic game with a Halloween theme.</p>
-        </a>
-      </li>
-    </ul>
-  </main>
+  /* "What I learned": each entry is [heading, reflection]. */
+  learned: [
+    ["Where I started", "I had tried using Python code snippets to build a web app, but I had limited success because I couldn't get the snippets I found to work together. I thought AI could help, but I didn't know it could create the complete app."],
+    ["A moment something broke and what I did", "For the most part things worked really well, but every now and then something wouldn't render correctly or nothing would happen when I clicked a button. In my 3D world built with A-Frame, the rowboat sat too low at first, so there was water in it, and if I didn't get in and out just right, I stepped to the bottom of the lake. I told the AI \"there is water in the bottom of the boat,\" and it investigated the issue and fixed it."],
+    ["What changed in how I ask an AI for things", "I have gotten more specific about my requests and the outcomes I expect. In the 3D world, I had to get really specific about the rowboat in the lake, otherwise you could end up sitting at the bottom of the lake."],
+    ["What I check now that I didn't before", "I check that my apps work on mobile. For my weather app, I went to my website on my phone and installed the app on my home screen, and everything looked okay."],
+    ["What I would tell a new student", "Don't be afraid to jump in and try things. This is easier than you think."],
+    ["How my view of AI has changed", "I just didn't realize that the AI could do so much so well. In the first few apps of the course, I was surprised by how complete the code was and how everything usually worked the first time."],
+    ["What I want to build next", "I want to build a grammar game app for my nephew to help him sharpen his writing skills. I haven't decided on all the details yet, but punctuation is definitely in there."]
+  ],
 
-  <footer>
-    <!-- The year is filled in by the JavaScript below so it never goes out of date -->
-    <p>Made by Julia, <span id="year">2026</span>. Nothing on this page collects your data.</p>
-  </footer>
+  /* "Everything else I built": each entry is [folder name, a few words]. */
+  more: [
+    ["breathing", "A box breathing timer"], ["dad-jokes", "A drawer full of random dad jokes"],
+    ["dashboard", "A spreadsheet-based dashboard"], ["decision-maker", "A game-show style decision maker"],
+    ["googly-eyes", "Put googly eyes on anyone your camera sees"], ["habits", "A habit tracker"],
+    ["invite", "An invitation to a fall campfire party"], ["magic-8-ball", "A magic 8 ball"],
+    ["meme-maker", "Meme maker"], ["othello", "The game of Othello"],
+    ["packing-list", "A packing list app"], ["pdf-toolkit", "A PDF toolkit"],
+    ["photo-booth", "A photo-booth app with special effects"], ["pictures", "Photo slider"],
+    ["pomodoro", "A pomodoro timer"], ["qr-code", "A QR code generator"],
+    ["qr-scanner", "A QR code scanner"], ["quiz", "A Monty Python quiz"],
+    ["recipe", "A cookie recipe"], ["roll-the-ball", "A random roll the ball thing"],
+    ["shopping-list", "A shopping list app"], ["sign-up", "A sign-up sheet"],
+    ["signature", "A PDF signature app"], ["world", "A 3-D world using A-Frame"],
+    ["yarn-shop", "A game running a yarn shop"]
+  ]
+};
 
-  <script>
-    // v1.0 - initial build
+/* ==========================================================================
+   PAGE BUILDER - reads SITE above and writes the page. No need to edit below.
+   ========================================================================== */
 
-    // Wait until the whole page has loaded before touching any elements.
-    // This makes sure the greeting and year elements exist when we look for them.
-    document.addEventListener("DOMContentLoaded", function () {
+/* Small helper: makes an HTML element, sets attributes, and adds children.
+   Text is added with textContent so it is always shown as plain text. */
+function make(tag, attrs, kids) {
+  var node = document.createElement(tag);
+  for (var key in (attrs || {})) { node.setAttribute(key, attrs[key]); }
+  (kids || []).forEach(function (k) {
+    node.appendChild(typeof k === "string" ? document.createTextNode(k) : k);
+  });
+  return node;
+}
 
-      // ---------- Block 1: friendly greeting based on the time of day ----------
+/* Name, introduction, and the one line about how the apps were built. */
+document.getElementById("name").textContent = SITE.name;
+document.getElementById("intro").textContent = SITE.intro;
+document.getElementById("how").textContent = SITE.howBuilt;
 
-      // Find the greeting paragraph in the header using its id.
-      var greetingElement = document.getElementById("greeting");
+/* Featured apps: picture, one line, tags, four-part story, and an open link. */
+SITE.featured.forEach(function (app, i) {
+  var headingId = "app-" + i;
+  var story = make("dl");
+  app.story.forEach(function (part) {
+    story.appendChild(make("dt", {}, [part[0]]));
+    story.appendChild(make("dd", {}, [part[1]]));
+  });
+  var tags = make("ul", { "class": "tags", "aria-label": "Built with" },
+    app.tags.map(function (t) { return make("li", {}, [t]); }));
+  var text = make("div", {}, [
+    make("h3", { id: headingId }, [app.title]),
+    make("p", {}, [app.does]),
+    tags, story,
+    make("a", { "class": "open", href: app.link, "aria-label": "Open " + app.title }, ["Open " + app.title])
+  ]);
+  var pic = make("img", { src: app.image, alt: app.alt });
+  document.getElementById("featured").appendChild(
+    make("article", { "class": "app", "aria-labelledby": headingId }, [pic, text]));
+});
 
-      // Ask the visitor's device what hour it is right now (0 = midnight, 23 = 11pm).
-      var hour = new Date().getHours();
+/* What I learned: a heading and a paragraph for each reflection. */
+SITE.learned.forEach(function (item) {
+  var box = document.getElementById("learned");
+  box.appendChild(make("h3", {}, [item[0]]));
+  box.appendChild(make("p", {}, [item[1]]));
+});
 
-      // This variable will hold the words we want to show.
-      var greetingText;
-
-      // Pick a greeting depending on the hour.
-      if (hour < 5) {
-        greetingText = "Up late? Welcome!";
-      } else if (hour < 12) {
-        greetingText = "Good morning!";
-      } else if (hour < 18) {
-        greetingText = "Good afternoon!";
-      } else {
-        greetingText = "Good evening!";
-      }
-
-      // Put the chosen words into the page. If the element is missing, do nothing.
-      if (greetingElement) {
-        greetingElement.textContent = greetingText;
-      }
-
-      // ---------- Block 2: keep the footer year up to date ----------
-
-      // Find the little span in the footer that holds the year.
-      var yearElement = document.getElementById("year");
-
-      // Replace the placeholder year with the current one from the visitor's device.
-      if (yearElement) {
-        yearElement.textContent = new Date().getFullYear();
-      }
-    });
-  </script>
+/* Everything else I built: a link (the few words) for each other app. */
+SITE.more.forEach(function (item) {
+  document.getElementById("more").appendChild(
+    make("li", {}, [make("a", { href: item[0] }, [item[1]])]));
+});
+</script>
+<noscript><p class="wrap">This page needs JavaScript turned on to show its content.</p></noscript>
 </body>
 </html>
